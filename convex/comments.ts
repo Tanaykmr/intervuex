@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { getCaller, isInterviewer, isListedInterviewer, requireCaller } from "./lib/auth";
 
 // add a new comment
 export const addComment = mutation({
@@ -9,14 +10,20 @@ export const addComment = mutation({
     rating: v.number(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthorized");
+    const caller = await requireCaller(ctx);
+
+    const interview = await ctx.db.get(args.interviewId);
+    if (!interview) throw new Error("Interview not found");
+    if (!isListedInterviewer(interview, caller)) throw new Error("Forbidden");
+    if (!Number.isInteger(args.rating) || args.rating < 1 || args.rating > 5) {
+      throw new Error("Rating must be an integer from 1 to 5");
+    }
 
     return await ctx.db.insert("comments", {
       interviewId: args.interviewId,
       content: args.content,
       rating: args.rating,
-      interviewerId: identity.subject,
+      interviewerId: caller.clerkId,
     });
   },
 });
@@ -25,11 +32,12 @@ export const addComment = mutation({
 export const getComments = query({
   args: { interviewId: v.id("interviews") },
   handler: async (ctx, args) => {
-    const comments = await ctx.db
+    const caller = await getCaller(ctx);
+    if (!caller || !isInterviewer(caller.user)) return [];
+
+    return await ctx.db
       .query("comments")
       .withIndex("by_interview_id", (q) => q.eq("interviewId", args.interviewId))
       .collect();
-
-    return comments;
   },
 });

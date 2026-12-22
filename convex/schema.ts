@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { interviewStatus } from "./lib/interviewStatus";
 
 export default defineSchema({
   users: defineTable({
@@ -7,6 +8,7 @@ export default defineSchema({
     email: v.string(),
     image: v.optional(v.string()),
     role: v.union(v.literal("candidate"), v.literal("interviewer")),
+    roleChosen: v.optional(v.boolean()),
     clerkId: v.string(),
   }).index("by_clerk_id", ["clerkId"]),
 
@@ -15,7 +17,7 @@ export default defineSchema({
     description: v.optional(v.string()),
     startTime: v.number(),
     endTime: v.optional(v.number()),
-    status: v.string(),
+    status: interviewStatus,
     streamCallId: v.string(),
     candidateId: v.string(),
     interviewerIds: v.array(v.string()),

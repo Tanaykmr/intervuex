@@ -1,8 +1,8 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
-import { WebhookEvent } from "@clerk/nextjs/server";
+import type { WebhookEvent } from "@clerk/nextjs/server";
 import { Webhook } from "svix";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 
 const http = httpRouter();
 
@@ -25,8 +25,7 @@ http.route({
       });
     }
 
-    const payload = await request.json();
-    const body = JSON.stringify(payload);
+    const body = await request.text();
 
     const wh = new Webhook(webhookSecret);
     let evt: WebhookEvent;
@@ -45,13 +44,15 @@ http.route({
     const eventType = evt.type;
 
     if (eventType === "user.created") {
-      const { id, email_addresses, first_name, last_name, image_url } = evt.data;
+      const { id, email_addresses, primary_email_address_id, first_name, last_name, image_url } = evt.data;
 
-      const email = email_addresses[0].email_address;
+      const primaryEmail =
+        email_addresses.find((address) => address.id === primary_email_address_id) ?? email_addresses[0];
+      const email = primaryEmail?.email_address ?? "";
       const name = `${first_name || ""} ${last_name || ""}`.trim();
 
       try {
-        await ctx.runMutation(api.users.syncUser, {
+        await ctx.runMutation(internal.users.syncUserFromClerkWebhook, {
           clerkId: id,
           email,
           name,
