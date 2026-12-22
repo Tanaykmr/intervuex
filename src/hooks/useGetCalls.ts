@@ -7,6 +7,7 @@ const useGetCalls = () => {
   const client = useStreamVideoClient();
   const [calls, setCalls] = useState<Call[]>();
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     const loadCalls = async () => {
@@ -24,8 +25,10 @@ const useGetCalls = () => {
         });
 
         setCalls(calls);
+        setError(false);
       } catch (error) {
         console.error(error);
+        setError(true);
       } finally {
         setIsLoading(false);
       }
@@ -48,7 +51,7 @@ const useGetCalls = () => {
     return startsAt && new Date(startsAt) < now && !endedAt;
   });
 
-  return { calls, endedCalls, upcomingCalls, liveCalls, isLoading };
+  return { calls, endedCalls, upcomingCalls, liveCalls, isLoading, error };
 };
 
 export default useGetCalls;

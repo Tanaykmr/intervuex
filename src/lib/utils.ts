@@ -1,5 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
-import { addHours, intervalToDuration, isAfter, isBefore, isWithinInterval } from "date-fns";
+import { addHours, intervalToDuration, isBefore, isWithinInterval } from "date-fns";
 import { twMerge } from "tailwind-merge";
 import { Doc } from "../../convex/_generated/dataModel";
 
@@ -14,17 +14,14 @@ export const groupInterviews = (interviews: Interview[]) => {
   if (!interviews) return {};
 
   return interviews.reduce((acc: any, interview: Interview) => {
-    const date = new Date(interview.startTime);
-    const now = new Date();
-
     if (interview.status === "succeeded") {
       acc.succeeded = [...(acc.succeeded || []), interview];
     } else if (interview.status === "failed") {
       acc.failed = [...(acc.failed || []), interview];
-    } else if (interview.status === "completed" || isBefore(date, now)) {
-      // Treat explicitly completed as completed immediately
+    } else if (getMeetingStatus(interview) === "completed") {
       acc.completed = [...(acc.completed || []), interview];
-    } else if (isAfter(date, now)) {
+    } else {
+      // upcoming, or live within its one-hour window
       acc.upcoming = [...(acc.upcoming || []), interview];
     }
 
