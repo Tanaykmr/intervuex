@@ -13,6 +13,10 @@ import { Button } from "./ui/button";
 import { CardDescription } from "./ui/card";
 import { useUser } from "@clerk/nextjs";
 import { useTheme } from "next-themes";
+import { formatExecutionOutput } from "@/lib/code-execution/format";
+import type { ExecutionResult } from "@/lib/code-execution/types";
+
+const EXECUTION_NOT_CONFIGURED = "Code execution isn't configured";
 
 function CodeEditor() {
   const call = useCall();
@@ -34,10 +38,26 @@ function CodeEditor() {
   const [code, setCode] = useState<string>(LANGUAGE_TEMPLATES[language]);
   const [isRunning, setIsRunning] = useState(false);
   const [output, setOutput] = useState<string>("");
+  const [executionEnabled, setExecutionEnabled] = useState<boolean | null>(null);
 
   const streamCallId = call?.id || "";
   const codeState = useQuery(api.code.getCodeStateByCallId, streamCallId ? { streamCallId } : "skip");
   const upsert = useMutation(api.code.upsertCodeState);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/code/execute")
+      .then((res) => (res.ok ? res.json() : { enabled: false }))
+      .then((data: { enabled?: boolean }) => {
+        if (!cancelled) setExecutionEnabled(data.enabled === true);
+      })
+      .catch(() => {
+        if (!cancelled) setExecutionEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Initialize from shared state when joining
   useEffect(() => {
@@ -69,34 +89,18 @@ function CodeEditor() {
     }
   };
   const runCode = async () => {
+    if (!executionEnabled || !streamCallId) return;
     setIsRunning(true);
     setOutput("");
     try {
-      const langMap: Record<string, { language: string; version: string; wrapper?: (code: string) => string }> = {
-        javascript: { language: "javascript", version: "18.15.0" },
-        typescript: { language: "typescript", version: "5.0.3" },
-        python: { language: "python", version: "3.10.0" },
-        java: { language: "java", version: "15.0.2" },
-        cpp: { language: "cpp", version: "10.2.0" },
-        go: { language: "go", version: "1.20.2" },
-      };
-      const runtime = langMap[language];
-      const res = await fetch("https://emkc.org/api/v2/piston/execute", {
+      const res = await fetch("/api/code/execute", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          language: runtime.language,
-          version: runtime.version,
-          files: [{ content: code }],
-        }),
+        body: JSON.stringify({ callId: streamCallId, language, code }),
       });
-      const data = await res.json();
-      const out =
-        data?.run?.output ||
-        [data?.run?.stdout, data?.run?.stderr, data?.compile?.stderr, data?.message]
-          .filter(Boolean)
-          .join("\n");
-      setOutput(out && out.trim().length > 0 ? out : "No output (print to stdout)");
+      const data: { result?: ExecutionResult; error?: string } = await res.json().catch(() => ({}));
+      if (res.status === 503) setExecutionEnabled(false);
+      setOutput(data.result ? formatExecutionOutput(data.result) : `Error: ${data.error || `Request failed (${res.status})`}`);
     } catch (e: any) {
       setOutput(`Error: ${e?.message || e}`);
     } finally {
@@ -185,10 +189,12 @@ function CodeEditor() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button onClick={runCode} disabled={isRunning}>
-                    {isRunning && <Loader2Icon className="animate-spin" aria-hidden="true" />}
-                    Run Code
-                  </Button>
+                  <span title={executionEnabled === false ? EXECUTION_NOT_CONFIGURED : undefined}>
+                    <Button onClick={runCode} disabled={isRunning || !executionEnabled || !streamCallId}>
+                      {isRunning && <Loader2Icon className="animate-spin" aria-hidden="true" />}
+                      Run Code
+                    </Button>
+                  </span>
                 </div>
               </div>
 
@@ -314,7 +320,11 @@ function CodeEditor() {
                 <pre aria-live="polite" className="whitespace-pre-wrap break-words p-3 font-mono text-sm">
                   {output ||
                     (!isRunning && (
-                      <span className="text-muted-foreground">Run your code to see its output here.</span>
+                      <span className="text-muted-foreground">
+                        {executionEnabled === false
+                          ? `${EXECUTION_NOT_CONFIGURED}, so Run Code is disabled.`
+                          : "Run your code to see its output here."}
+                      </span>
                     ))}
                 </pre>
                 <ScrollBar />
