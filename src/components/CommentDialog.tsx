@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Id } from "../../convex/_generated/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -15,7 +16,7 @@ import {
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { ScrollArea } from "./ui/scroll-area";
-import { getInterviewerInfo } from "@/lib/utils";
+import { cn, getInterviewerInfo } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { format } from "date-fns";
 import { Label } from "./ui/label";
@@ -26,13 +27,18 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
   const [isOpen, setIsOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState("3");
+  const [error, setError] = useState("");
+  const fieldId = useId();
 
   const addComment = useMutation(api.comments.addComment);
   const users = useQuery(api.users.getUsers);
   const existingComments = useQuery(api.comments.getComments, { interviewId });
 
   const handleSubmit = async () => {
-    if (!comment.trim()) return toast.error("Please enter comment");
+    if (!comment.trim()) {
+      setError("Write a comment before submitting.");
+      return;
+    }
 
     try {
       await addComment({
@@ -44,6 +50,7 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
       toast.success("Comment submitted");
       setComment("");
       setRating("3");
+      setError("");
       setIsOpen(false);
     } catch (error) {
       toast.error("Failed to submit comment");
@@ -55,20 +62,29 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
       {[1, 2, 3, 4, 5].map((starValue) => (
         <StarIcon
           key={starValue}
-          className={`h-4 w-4 ${starValue <= rating ? "fill-primary text-primary" : "text-muted-foreground"}`}
+          aria-hidden="true"
+          className={cn("size-4", starValue <= rating ? "fill-primary text-primary" : "text-muted-foreground")}
         />
       ))}
+      <span className="sr-only">{rating} out of 5 stars</span>
     </div>
   );
 
-  if (existingComments === undefined || users === undefined) return null;
+  if (existingComments === undefined || users === undefined) {
+    return (
+      <Button variant="secondary" className="w-full" disabled>
+        <MessageSquareIcon aria-hidden="true" />
+        Add Comment
+      </Button>
+    );
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       {/* TRIGGER BUTTON */}
       <DialogTrigger asChild>
         <Button variant="secondary" className="w-full">
-          <MessageSquareIcon className="h-4 w-4 mr-2" />
+          <MessageSquareIcon aria-hidden="true" />
           Add Comment
         </Button>
       </DialogTrigger>
@@ -76,6 +92,7 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle>Interview Comment</DialogTitle>
+          <DialogDescription>Rate the candidate and leave notes for the other interviewers.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -83,7 +100,7 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-medium">Previous Comments</h4>
-                <Badge variant="outline">
+                <Badge variant="outline" className="tabular-nums">
                   {existingComments.length} Comment{existingComments.length !== 1 ? "s" : ""}
                 </Badge>
               </div>
@@ -91,26 +108,28 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
               {/* DISPLAY EXISTING COMMENTS */}
               <ScrollArea className="h-[240px]">
                 <div className="space-y-4">
-                  {existingComments.map((comment, index) => {
+                  {existingComments.map((comment) => {
                     const interviewer = getInterviewerInfo(users, comment.interviewerId);
                     return (
-                      <div key={index} className="rounded-lg border p-4 space-y-3">
+                      <div key={comment._id} className="rounded-lg border p-4 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <Avatar className="h-8 w-8">
-                              <AvatarImage src={interviewer.image} />
+                            <Avatar className="size-8">
+                              <AvatarImage src={interviewer.image} alt="" />
                               <AvatarFallback>{interviewer.initials}</AvatarFallback>
                             </Avatar>
                             <div>
                               <p className="text-sm font-medium">{interviewer.name}</p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs tabular-nums text-muted-foreground">
                                 {format(comment._creationTime, "MMM d, yyyy • h:mm a")}
                               </p>
                             </div>
                           </div>
                           {renderStars(comment.rating)}
                         </div>
-                        <p className="text-sm text-muted-foreground">{comment.content}</p>
+                        <p className="whitespace-pre-line text-pretty text-sm text-muted-foreground">
+                          {comment.content}
+                        </p>
                       </div>
                     );
                   })}
@@ -122,9 +141,9 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
           <div className="space-y-4">
             {/* RATING */}
             <div className="space-y-2">
-              <Label>Rating</Label>
+              <Label htmlFor={`${fieldId}-rating`}>Rating</Label>
               <Select value={rating} onValueChange={setRating}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-rating`}>
                   <SelectValue placeholder="Select rating" />
                 </SelectTrigger>
                 <SelectContent>
@@ -139,13 +158,24 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
 
             {/* COMMENT */}
             <div className="space-y-2">
-              <Label>Your Comment</Label>
+              <Label htmlFor={`${fieldId}-comment`}>Your Comment</Label>
               <Textarea
+                id={`${fieldId}-comment`}
                 value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Share your detailed comment about the candidate..."
-                className="h-32"
+                onChange={(e) => {
+                  setComment(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="Share your detailed comment about the candidate…"
+                className="h-32 aria-[invalid=true]:border-destructive"
+                aria-invalid={!!error}
+                aria-describedby={error ? `${fieldId}-comment-error` : undefined}
               />
+              {error && (
+                <p id={`${fieldId}-comment-error`} className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
             </div>
           </div>
         </div>

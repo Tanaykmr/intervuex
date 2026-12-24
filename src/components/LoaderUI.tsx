@@ -1,10 +1,10 @@
 import { LoaderIcon } from "lucide-react";
 
 function LoaderUI() {
-  // h-16 + 1 for border in navbar => 65px
   return (
-    <div className="h-[calc(100vh-4rem-1px)] flex items-center justify-center">
-      <LoaderIcon className="h-8 w-8 animate-spin text-muted-foreground" />
+    <div role="status" className="flex h-[calc(100dvh-4rem-1px)] items-center justify-center">
+      <LoaderIcon className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

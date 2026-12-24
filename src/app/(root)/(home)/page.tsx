@@ -6,7 +6,6 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "../../../../convex/_generated/api";
-import { useRouter } from "next/navigation";
 import MeetingModal from "@/components/MeetingModal";
 import { Button } from "@/components/ui/button";
 import ScheduleInterviewDialog from "@/components/ScheduleInterviewDialog";
@@ -15,15 +14,14 @@ import LoaderUI from "@/components/LoaderUI";
 import { Loader2Icon } from "lucide-react";
 import MeetingCard from "@/components/MeetingCard";
 import { useUser } from "@clerk/nextjs";
+import { cn } from "@/lib/utils";
 
 export default function Home() {
-  const router = useRouter();
   const { user } = useUser();
 
-  const { isInterviewer, isCandidate, isLoading } = useUserRole();
+  const { isInterviewer, isLoading } = useUserRole();
   const interviews = useQuery(api.interviews.getMyInterviews);
-  const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState<"start" | "join">();
+  const [modalType, setModalType] = useState<"start" | "join" | null>(null);
   const [showScheduleDialog, setShowScheduleDialog] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [fadeWelcome, setFadeWelcome] = useState(false);
@@ -31,11 +29,12 @@ export default function Home() {
   useEffect(() => {
     if (!user?.id) return;
     const key = `welcomeShown:${user.id}`;
-    const already = typeof window !== "undefined" ? sessionStorage.getItem(key) : "1";
-    if (already) return; // show once per session after sign-in
+    if (sessionStorage.getItem(key)) return;
 
     setShowWelcome(true);
-    try { sessionStorage.setItem(key, "1"); } catch {}
+    try {
+      sessionStorage.setItem(key, "1");
+    } catch {}
 
     const t1 = setTimeout(() => setFadeWelcome(true), 4500);
     const t2 = setTimeout(() => setShowWelcome(false), 5000);
@@ -45,99 +44,92 @@ export default function Home() {
     };
   }, [user?.id]);
 
-  const handleQuickAction = (title: string) => {
-    switch (title) {
-      case "New Call":
-        setModalType("start");
-        setShowModal(true);
-        break;
-      case "Join Interview":
-        setModalType("join");
-        setShowModal(true);
-        break;
-      default:
-        router.push(`/${title.toLowerCase()}`);
-    }
-  };
-
   if (isLoading) return <LoaderUI />;
 
   return (
-    <div className="container max-w-7xl mx-auto p-6">
-      {/* WELCOME SECTION */}
+    <div className="mx-auto flex max-w-7xl flex-col gap-10 py-8">
       {showWelcome && (
         <div
-          className={`rounded-lg bg-card p-6 border shadow-sm mb-10 text-center transition-all duration-700 ${
-            fadeWelcome ? "opacity-0 -translate-y-2 scale-[0.98]" : "opacity-100 translate-y-0"
-          }`}
+          role="status"
+          className={cn(
+            "rounded-xl border bg-card p-6 text-center shadow-sm transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none",
+            fadeWelcome ? "-translate-y-2 opacity-0" : "translate-y-0 opacity-100"
+          )}
         >
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">
-            {`Welcome back${user?.firstName ? ", " + user.firstName + "!" : "!"}`}
-          </h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-balance bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-4xl font-bold text-transparent">
+            {`Welcome back${user?.firstName ? ", " + user.firstName : ""}!`}
+          </p>
+          <p className="mt-2 text-pretty text-muted-foreground">
             {isInterviewer
-              ? "Manage your interviews and review candidates effectively"
-              : "Access your upcoming interviews and preparations"}
+              ? "Manage your interviews and review candidates"
+              : "See your upcoming interviews and join when they start"}
           </p>
         </div>
       )}
 
-      {/* Quick actions (shared) */}
-        <>
-          <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-            {QUICK_ACTIONS.filter((a) => a.title !== "Schedule").map((action) => (
-              <ActionCard
-                key={action.title}
-                action={action}
-                onClick={() => handleQuickAction(action.title)}
-              />
-            ))}
+      <section aria-label="Quick actions">
+        <div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+          {QUICK_ACTIONS.map((action) => {
+            switch (action.title) {
+              case "New Call":
+                return <ActionCard key={action.title} action={action} onClick={() => setModalType("start")} />;
+              case "Join Interview":
+                return <ActionCard key={action.title} action={action} onClick={() => setModalType("join")} />;
+              case "Recordings":
+                return <ActionCard key={action.title} action={action} href="/recordings" />;
+              default:
+                return null;
+            }
+          })}
+        </div>
+
+        <MeetingModal
+          isOpen={modalType !== null}
+          onClose={() => setModalType(null)}
+          title={modalType === "join" ? "Join Meeting" : "Start Meeting"}
+          isJoinMeeting={modalType === "join"}
+        />
+      </section>
+
+      {isInterviewer ? (
+        <section className="flex flex-col gap-6" aria-labelledby="interviews-heading">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 id="interviews-heading" className="text-3xl font-bold">
+              Interviews
+            </h1>
+            <Button onClick={() => setShowScheduleDialog(true)}>Schedule Interview</Button>
+          </div>
+          <ScheduleInterviewDialog open={showScheduleDialog} onOpenChange={setShowScheduleDialog} />
+          <InterviewerInterviews />
+        </section>
+      ) : (
+        <section className="flex flex-col gap-6" aria-labelledby="interviews-heading">
+          <div>
+            <h1 id="interviews-heading" className="text-3xl font-bold">
+              Your Interviews
+            </h1>
+            <p className="mt-1 text-muted-foreground">View and join your scheduled interviews</p>
           </div>
 
-          <MeetingModal
-            isOpen={showModal}
-            onClose={() => setShowModal(false)}
-            title={modalType === "join" ? "Join Meeting" : "Start Meeting"}
-            isJoinMeeting={modalType === "join"}
-          />
-        </>
-      {/* ) : ( */}
-        {isInterviewer ? (
-          <div className="pt-8 space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-3xl font-bold">Interviews</h2>
-              <Button onClick={() => setShowScheduleDialog(true)}>Schedule Interview</Button>
+          {interviews === undefined ? (
+            <div role="status" className="flex justify-center py-12">
+              <Loader2Icon className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
+              <span className="sr-only">Loading interviews</span>
             </div>
-            <ScheduleInterviewDialog open={showScheduleDialog} onOpenChange={setShowScheduleDialog} />
-            <InterviewerInterviews />
-          </div>
-        ) : (
-          <>
-            <div>
-              <h1 className="text-3xl font-bold pt-8">Your Interviews</h1>
-              <p className="text-muted-foreground mt-1">View and join your scheduled interviews</p>
+          ) : interviews.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {interviews.map((interview) => (
+                <MeetingCard key={interview._id} interview={interview} />
+              ))}
             </div>
-
-          <div className="mt-8">
-            {interviews === undefined ? (
-              <div className="flex justify-center py-12">
-                <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" />
-              </div>
-            ) : interviews.length > 0 ? (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {interviews.map((interview) => (
-                  <MeetingCard key={interview._id} interview={interview} />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                You have no scheduled interviews at the moment
-              </div>
-            )}
-          </div>
-          </>
-        )}
-      {/* )} */}
+          ) : (
+            <p className="py-12 text-center text-muted-foreground">
+              You have no scheduled interviews at the moment. When an interviewer schedules one, it
+              will appear here.
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }
