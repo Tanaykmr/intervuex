@@ -48,9 +48,9 @@ function RoleChooser() {
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as any)}>
-              <SelectTrigger>
+            <Label htmlFor="role-select">Role</Label>
+            <Select value={role} onValueChange={(v) => setRole(v as "candidate" | "interviewer")}>
+              <SelectTrigger id="role-select">
                 <SelectValue placeholder="Choose role" />
               </SelectTrigger>
               <SelectContent>
