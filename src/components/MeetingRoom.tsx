@@ -13,7 +13,8 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./ui/resiz
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Button } from "./ui/button";
@@ -30,14 +31,15 @@ function MeetingRoom() {
 
   if (callingState !== CallingState.JOINED) {
     return (
-      <div className="h-96 flex items-center justify-center">
-        <LoaderIcon className="size-6 animate-spin" />
+      <div role="status" className="flex h-[calc(100dvh-4rem-1px)] items-center justify-center">
+        <LoaderIcon className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
+        <span className="sr-only">Joining meeting</span>
       </div>
     );
   }
 
   return (
-    <div className="h-[calc(100vh-4rem-1px)]">
+    <div className="-mx-4 h-[calc(100dvh-4rem-1px)] sm:-mx-6 lg:-mx-8">
       <ResizablePanelGroup direction="horizontal">
         <ResizablePanel defaultSize={35} minSize={25} maxSize={100} className="relative">
           {/* VIDEO LAYOUT */}
@@ -46,7 +48,7 @@ function MeetingRoom() {
 
             {/* PARTICIPANTS LIST OVERLAY */}
             {showParticipants && (
-              <div className="absolute right-0 top-0 h-full w-[300px] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+              <div className="absolute right-0 top-0 h-full w-full max-w-[300px] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                 <CallParticipantsList onClose={() => setShowParticipants(false)} />
               </div>
             )}
@@ -62,17 +64,18 @@ function MeetingRoom() {
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="icon" className="size-10">
-                        <LayoutListIcon className="size-4" />
+                      <Button variant="outline" size="icon" className="size-10" aria-label="Change layout">
+                        <LayoutListIcon aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                      <DropdownMenuItem onClick={() => setLayout("grid")}>
-                        Grid View
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setLayout("speaker")}>
-                        Speaker View
-                      </DropdownMenuItem>
+                      <DropdownMenuRadioGroup
+                        value={layout}
+                        onValueChange={(value) => setLayout(value as "grid" | "speaker")}
+                      >
+                        <DropdownMenuRadioItem value="grid">Grid View</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="speaker">Speaker View</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
 
@@ -80,9 +83,11 @@ function MeetingRoom() {
                     variant="outline"
                     size="icon"
                     className="size-10"
+                    aria-label="Participants"
+                    aria-pressed={showParticipants}
                     onClick={() => setShowParticipants(!showParticipants)}
                   >
-                    <UsersIcon className="size-4" />
+                    <UsersIcon aria-hidden="true" />
                   </Button>
 
                   <EndCallButton />

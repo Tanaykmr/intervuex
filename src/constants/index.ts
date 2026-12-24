@@ -7,6 +7,12 @@ export const INTERVIEW_CATEGORY = [
   { id: "failed", title: "Failed", variant: "destructive" },
 ] as const;
 
+export const MEETING_STATUS_BADGE = {
+  live: { label: "Live Now", variant: "default" },
+  upcoming: { label: "Upcoming", variant: "outline" },
+  completed: { label: "Completed", variant: "secondary" },
+} as const;
+
 export const TIME_SLOTS = [
   "09:00",
   "09:30",
@@ -32,28 +38,28 @@ export const QUICK_ACTIONS = [
     icon: Code2,
     title: "New Call",
     description: "Start an instant call",
-    color: "primary",
+    iconClassName: "bg-primary/10 text-primary",
     gradient: "from-primary/10 via-primary/5 to-transparent",
   },
   {
     icon: Users,
     title: "Join Interview",
     description: "Enter via invitation link",
-    color: "purple-500",
+    iconClassName: "bg-purple-500/10 text-purple-500",
     gradient: "from-purple-500/10 via-purple-500/5 to-transparent",
   },
   {
     icon: Calendar,
     title: "Schedule",
     description: "Plan upcoming interviews",
-    color: "blue-500",
+    iconClassName: "bg-blue-500/10 text-blue-500",
     gradient: "from-blue-500/10 via-blue-500/5 to-transparent",
   },
   {
     icon: Clock,
     title: "Recordings",
     description: "Access past interviews",
-    color: "orange-500",
+    iconClassName: "bg-orange-500/10 text-orange-500",
     gradient: "from-orange-500/10 via-orange-500/5 to-transparent",
   },
 ];

@@ -11,14 +11,14 @@ function RecordingCard({ recording }: { recording: CallRecording }) {
     try {
       await navigator.clipboard.writeText(recording.url);
       toast.success("Recording link copied to clipboard");
-    } catch (error) {
+    } catch {
       toast.error("Failed to copy link to clipboard");
     }
   };
 
   const formattedStartTime = recording.start_time
     ? format(new Date(recording.start_time), "MMM d, yyyy, hh:mm a")
-    : "Unknown";
+    : "Unknown date";
 
   const duration =
     recording.start_time && recording.end_time
@@ -26,42 +26,45 @@ function RecordingCard({ recording }: { recording: CallRecording }) {
       : "Unknown duration";
 
   return (
-    <Card className="group hover:shadow-md transition-all">
-      {/* CARD HEADER */}
-      <CardHeader className="space-y-1">
-        <div className="space-y-2">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center text-sm text-muted-foreground gap-2">
-              <CalendarIcon className="h-3.5 w-3.5" />
-              <span>{formattedStartTime}</span>
-            </div>
-            <div className="flex items-center text-sm text-muted-foreground gap-2">
-              <ClockIcon className="h-3.5 w-3.5" />
-              <span>{duration}</span>
-            </div>
-          </div>
+    <Card className="transition-shadow hover:shadow-md">
+      <CardHeader className="gap-1.5 space-y-0 text-sm tabular-nums text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <CalendarIcon className="size-4" aria-hidden="true" />
+          <span>{formattedStartTime}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <ClockIcon className="size-4" aria-hidden="true" />
+          <span>
+            <span className="sr-only">Duration: </span>
+            {duration}
+          </span>
         </div>
       </CardHeader>
 
-      {/* CARD CONTENT */}
-
       <CardContent>
-        <div
-          className="w-full aspect-video bg-muted/50 rounded-lg flex items-center justify-center cursor-pointer group"
-          onClick={() => window.open(recording.url, "_blank")}
+        <a
+          href={recording.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="group flex aspect-video w-full items-center justify-center rounded-lg bg-muted/50"
         >
-          <div className="size-12 rounded-full bg-background/90 flex items-center justify-center group-hover:bg-primary transition-colors">
-            <PlayIcon className="size-6 text-muted-foreground group-hover:text-primary-foreground transition-colors" />
-          </div>
-        </div>
+          <span className="flex size-12 items-center justify-center rounded-full bg-background/90 transition-colors group-hover:bg-primary">
+            <PlayIcon className="size-6 text-muted-foreground transition-colors group-hover:text-primary-foreground" />
+          </span>
+        </a>
       </CardContent>
+
       <CardFooter className="gap-2">
-        <Button className="flex-1" onClick={() => window.open(recording.url, "_blank")}>
-          <PlayIcon className="size-4 mr-2" />
-          Play Recording
+        <Button asChild className="flex-1">
+          <a href={recording.url} target="_blank" rel="noopener noreferrer">
+            <PlayIcon aria-hidden="true" />
+            Play Recording
+          </a>
         </Button>
-        <Button variant="secondary" onClick={handleCopyLink}>
-          <CopyIcon className="size-4" />
+        <Button variant="secondary" size="icon" aria-label="Copy recording link" onClick={handleCopyLink}>
+          <CopyIcon aria-hidden="true" />
         </Button>
       </CardFooter>
     </Card>

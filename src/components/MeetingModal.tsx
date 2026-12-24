@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./ui/dialog";
 import { Input } from "./ui/input";
+import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import useMeetingActions from "@/hooks/useMeetingActions";
 
@@ -15,11 +23,13 @@ function MeetingModal({ isOpen, onClose, title, isJoinMeeting }: MeetingModalPro
   const [meetingUrl, setMeetingUrl] = useState("");
   const { createInstantMeeting, joinMeeting } = useMeetingActions();
 
-  const handleStart = () => {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
     if (isJoinMeeting) {
-      // if it's a full URL extract meeting ID
-      const meetingId = meetingUrl.split("/").pop();
-      if (meetingId) joinMeeting(meetingId);
+      // accept a full meeting link or a bare meeting ID
+      const meetingId = meetingUrl.trim().replace(/\/+$/, "").split("/").pop();
+      if (!meetingId) return;
+      joinMeeting(meetingId);
     } else {
       createInstantMeeting();
     }
@@ -29,30 +39,41 @@ function MeetingModal({ isOpen, onClose, title, isJoinMeeting }: MeetingModalPro
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {isJoinMeeting
+              ? "Paste the meeting link or ID you were sent."
+              : "Start an instant call and share its link with your candidate."}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 pt-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {isJoinMeeting && (
-            <Input
-              placeholder="Paste meeting link here..."
-              value={meetingUrl}
-              onChange={(e) => setMeetingUrl(e.target.value)}
-            />
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="meeting-link">Meeting link or ID</Label>
+              <Input
+                id="meeting-link"
+                name="meeting-link"
+                autoComplete="off"
+                placeholder="https://…/meeting/…"
+                value={meetingUrl}
+                onChange={(e) => setMeetingUrl(e.target.value)}
+              />
+            </div>
           )}
 
-          <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={onClose}>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={handleStart} disabled={isJoinMeeting && !meetingUrl.trim()}>
+            <Button type="submit" disabled={isJoinMeeting && !meetingUrl.trim()}>
               {isJoinMeeting ? "Join Meeting" : "Start Meeting"}
             </Button>
-          </div>
-        </div>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
