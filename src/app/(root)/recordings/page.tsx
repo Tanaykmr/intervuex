@@ -2,58 +2,63 @@
 
 import LoaderUI from "@/components/LoaderUI";
 import RecordingCard from "@/components/RecordingCard";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import useGetCalls from "@/hooks/useGetCalls";
 import { CallRecording } from "@stream-io/video-react-sdk";
 import { useEffect, useState } from "react";
 
 function RecordingsPage() {
-  const { calls, isLoading } = useGetCalls();
-  const [recordings, setRecordings] = useState<CallRecording[]>([]);
+  const { calls, isLoading, error: callsError } = useGetCalls();
+  const [recordings, setRecordings] = useState<CallRecording[]>();
+  const [recordingsError, setRecordingsError] = useState(false);
+  const hasError = callsError || recordingsError;
 
   useEffect(() => {
     const fetchRecordings = async () => {
       if (!calls) return;
 
       try {
-        // Get recordings for each call
         const callData = await Promise.all(calls.map((call) => call.queryRecordings()));
-        const allRecordings = callData.flatMap((call) => call.recordings);
-
-        setRecordings(allRecordings);
+        setRecordings(callData.flatMap((call) => call.recordings));
+        setRecordingsError(false);
       } catch (error) {
-        console.log("Error fetching recordings:", error);
+        console.error("Error fetching recordings:", error);
+        setRecordingsError(true);
+        setRecordings([]);
       }
     };
 
     fetchRecordings();
   }, [calls]);
 
-  if (isLoading) return <LoaderUI />;
+  if (!hasError && (isLoading || recordings === undefined)) return <LoaderUI />;
+  const list = recordings ?? [];
 
   return (
-    <div className="container max-w-7xl mx-auto p-6">
-      {/* HEADER SECTION */}
-      <h1 className="text-3xl font-bold">Recordings</h1>
-      <p className="text-muted-foreground my-1">
-        {recordings.length} {recordings.length === 1 ? "recording" : "recordings"} available
-      </p>
-
-      {/* RECORDINGS GRID */}
-
-      <ScrollArea className="h-[calc(100vh-12rem)] mt-3">
-        {recordings.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-6">
-            {recordings.map((r) => (
-              <RecordingCard key={r.end_time} recording={r} />
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center h-[400px] gap-4">
-            <p className="text-xl font-medium text-muted-foreground">No recordings available</p>
-          </div>
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 py-8">
+      <div>
+        <h1 className="text-3xl font-bold">Recordings</h1>
+        {!hasError && (
+          <p className="mt-1 tabular-nums text-muted-foreground">
+            {list.length} {list.length === 1 ? "recording" : "recordings"} available
+          </p>
         )}
-      </ScrollArea>
+      </div>
+
+      {hasError ? (
+        <p role="alert" className="py-12 text-center text-destructive">
+          Failed to load recordings. Refresh the page to try again.
+        </p>
+      ) : list.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {list.map((r) => (
+            <RecordingCard key={r.url} recording={r} />
+          ))}
+        </div>
+      ) : (
+        <p className="py-12 text-center text-muted-foreground">
+          No recordings yet. Recordings of your calls will show up here after they end.
+        </p>
+      )}
     </div>
   );
 }

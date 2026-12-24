@@ -4,7 +4,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./ui/resiz
 import { ScrollArea, ScrollBar } from "./ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { AlertCircleIcon, BookIcon, LightbulbIcon } from "lucide-react";
+import { AlertCircleIcon, BookIcon, LightbulbIcon, Loader2Icon } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { useCall } from "@stream-io/video-react-sdk";
 import { useMutation, useQuery } from "convex/react";
@@ -12,6 +12,7 @@ import { api } from "../../convex/_generated/api";
 import { Button } from "./ui/button";
 import { CardDescription } from "./ui/card";
 import { useUser } from "@clerk/nextjs";
+import { useTheme } from "next-themes";
 import { formatExecutionOutput } from "@/lib/code-execution/format";
 import type { ExecutionResult } from "@/lib/code-execution/types";
 
@@ -20,6 +21,7 @@ const EXECUTION_NOT_CONFIGURED = "Code execution isn't configured";
 function CodeEditor() {
   const call = useCall();
   const { user } = useUser();
+  const { resolvedTheme } = useTheme();
   const [selectedQuestion, setSelectedQuestion] = useState(CODING_QUESTIONS[0]);
   type SupportedLang = "javascript" | "python" | "java" | "typescript" | "cpp" | "go";
   const [language, setLanguage] = useState<SupportedLang>(LANGUAGES[0].id as SupportedLang);
@@ -125,7 +127,7 @@ function CodeEditor() {
   };
 
   return (
-    <ResizablePanelGroup direction="vertical" className="min-h-[calc-100vh-4rem-1px]">
+    <ResizablePanelGroup direction="vertical" className="h-full">
       {/* QUESTION SECTION */}
       <ResizablePanel>
         <ScrollArea className="h-full">
@@ -135,7 +137,7 @@ function CodeEditor() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-2xl font-semibold tracking-tight">
+                    <h2 className="text-balance text-2xl font-semibold tracking-tight">
                       {selectedQuestion.title}
                     </h2>
                   </div>
@@ -143,9 +145,9 @@ function CodeEditor() {
                     Choose your language and solve the problem
                   </p>
                 </div>
-              <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Select value={selectedQuestion.id} onValueChange={handleQuestionChange}>
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-[180px]" aria-label="Question">
                       <SelectValue placeholder="Select question" />
                     </SelectTrigger>
                     <SelectContent>
@@ -158,14 +160,14 @@ function CodeEditor() {
                   </Select>
 
                   <Select value={language} onValueChange={handleLanguageChange}>
-                    <SelectTrigger className="w-[150px]">
+                    <SelectTrigger className="w-[150px]" aria-label="Language">
                       {/* SELECT VALUE */}
                       <SelectValue>
                         <div className="flex items-center gap-2">
                           <img
                             src={LANGUAGES.find((l) => l.id === language)?.icon || `/${language}.png`}
-                            alt={language}
-                            className="w-5 h-5 object-contain"
+                            alt=""
+                            className="size-5 object-contain"
                           />
                           {LANGUAGES.find((l) => l.id === language)?.name}
                         </div>
@@ -178,8 +180,8 @@ function CodeEditor() {
                           <div className="flex items-center gap-2">
                             <img
                               src={lang.icon || `/${lang.id}.png`}
-                              alt={lang.name}
-                              className="w-5 h-5 object-contain"
+                              alt=""
+                              className="size-5 object-contain"
                             />
                             {lang.name}
                           </div>
@@ -189,7 +191,8 @@ function CodeEditor() {
                   </Select>
                   <span title={executionEnabled === false ? EXECUTION_NOT_CONFIGURED : undefined}>
                     <Button onClick={runCode} disabled={isRunning || !executionEnabled || !streamCallId}>
-                      {isRunning ? "Running..." : "Run code"}
+                      {isRunning && <Loader2Icon className="animate-spin" aria-hidden="true" />}
+                      Run Code
                     </Button>
                   </span>
                 </div>
@@ -198,7 +201,7 @@ function CodeEditor() {
               {/* PROBLEM DESC. */}
               <Card>
                 <CardHeader className="flex flex-row items-center gap-2">
-                  <BookIcon className="h-5 w-5 text-primary/80" />
+                  <BookIcon className="size-5 text-muted-foreground" aria-hidden="true" />
                   <CardTitle>Problem Description</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm leading-relaxed">
@@ -211,7 +214,7 @@ function CodeEditor() {
               {/* PROBLEM EXAMPLES */}
               <Card>
                 <CardHeader className="flex flex-row items-center gap-2">
-                  <LightbulbIcon className="h-5 w-5 text-yellow-500" />
+                  <LightbulbIcon className="size-5 text-muted-foreground" aria-hidden="true" />
                   <CardTitle>Examples</CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -244,7 +247,7 @@ function CodeEditor() {
               {selectedQuestion.constraints && (
                 <Card>
                   <CardHeader className="flex flex-row items-center gap-2">
-                    <AlertCircleIcon className="h-5 w-5 text-blue-500" />
+                    <AlertCircleIcon className="size-5 text-muted-foreground" aria-hidden="true" />
                     <CardTitle>Constraints</CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -273,7 +276,7 @@ function CodeEditor() {
             height={"100%"}
             defaultLanguage={language}
             language={language}
-            theme="vs-dark"
+            theme={resolvedTheme === "light" ? "light" : "vs-dark"}
             value={code}
           onChange={async (value) => {
             const newCode = value || "";
@@ -314,8 +317,15 @@ function CodeEditor() {
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-48 w-full rounded-md border">
-                <pre className="p-3 text-sm whitespace-pre-wrap break-words">
-                  {output || (executionEnabled === false ? `${EXECUTION_NOT_CONFIGURED}, so Run code is disabled.` : "")}
+                <pre aria-live="polite" className="whitespace-pre-wrap break-words p-3 font-mono text-sm">
+                  {output ||
+                    (!isRunning && (
+                      <span className="text-muted-foreground">
+                        {executionEnabled === false
+                          ? `${EXECUTION_NOT_CONFIGURED}, so Run Code is disabled.`
+                          : "Run your code to see its output here."}
+                      </span>
+                    ))}
                 </pre>
                 <ScrollBar />
               </ScrollArea>
