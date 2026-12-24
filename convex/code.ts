@@ -4,6 +4,9 @@ import { v } from "convex/values";
 export const getCodeStateByCallId = query({
   args: { streamCallId: v.string() },
   handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
     const doc = await ctx.db
       .query("codeStates")
       .withIndex("by_stream_call_id", (q) => q.eq("streamCallId", args.streamCallId))

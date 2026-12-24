@@ -22,7 +22,7 @@ export default function InterviewerInterviews() {
   const interviews = useQuery(api.interviews.getAllInterviews);
   const updateStatus = useMutation(api.interviews.updateInterviewStatus);
 
-  const handleStatusUpdate = async (interviewId: Id<"interviews">, status: string) => {
+  const handleStatusUpdate = async (interviewId: Id<"interviews">, status: Interview["status"]) => {
     try {
       await updateStatus({ id: interviewId, status });
       toast.success(`Interview marked as ${status}`);

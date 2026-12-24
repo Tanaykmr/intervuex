@@ -24,8 +24,7 @@ function RoleChooser() {
     if (!isSignedIn || !user) return;
     if (currentUser === undefined) return; // wait for data
 
-    const hasPrompted = typeof window !== "undefined" && localStorage.getItem("rolePrompted");
-    if (!currentUser?.role && !hasPrompted) {
+    if (currentUser?.roleChosen === false) {
       setOpen(true);
     }
   }, [isSignedIn, user, currentUser]);
@@ -34,7 +33,6 @@ function RoleChooser() {
     if (!user) return;
     try {
       await updateRole({ clerkId: user.id, role });
-      if (typeof window !== "undefined") localStorage.setItem("rolePrompted", "1");
       setOpen(false);
       toast.success("Role saved");
     } catch (e) {
