@@ -132,26 +132,40 @@ export function createJudge0Provider(options: Judge0Options): CodeExecutionProvi
   const languageIds = { ...JUDGE0_DEFAULT_LANGUAGE_IDS, ...options.languageIds };
   const timeoutMs = options.timeoutMs ?? DEFAULT_PROVIDER_TIMEOUT_MS;
   const pollIntervalMs = options.pollIntervalMs ?? POLL_INTERVAL_MS;
+  let waitAllowed = true;
+
+  const submit = (body: string, wait: boolean, signal: AbortSignal) =>
+    requestJson(
+      fetchImpl,
+      `${base}/submissions?base64_encoded=true&wait=${wait}&fields=${RESULT_FIELDS}`,
+      { method: "POST", headers, body },
+      signal
+    ) as Promise<Judge0Submission | null>;
 
   return {
     name: "judge0",
     execute: ({ language, code }) =>
       withDeadline(timeoutMs, async (signal) => {
-        let submission = (await requestJson(
-          fetchImpl,
-          `${base}/submissions?base64_encoded=true&wait=true&fields=${RESULT_FIELDS}`,
-          {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              language_id: languageIds[language],
-              source_code: encode(code),
-              cpu_time_limit: JUDGE0_CPU_TIME_LIMIT_S,
-              wall_time_limit: JUDGE0_WALL_TIME_LIMIT_S,
-            }),
-          },
-          signal
-        )) as Judge0Submission | null;
+        const body = JSON.stringify({
+          language_id: languageIds[language],
+          source_code: encode(code),
+          cpu_time_limit: JUDGE0_CPU_TIME_LIMIT_S,
+          wall_time_limit: JUDGE0_WALL_TIME_LIMIT_S,
+        });
+
+        let submission: Judge0Submission | null;
+        try {
+          submission = await submit(body, waitAllowed, signal);
+        } catch (error) {
+          const waitRejected =
+            waitAllowed &&
+            error instanceof CodeExecutionError &&
+            error.status === 400 &&
+            /wait not allowed/i.test(error.message);
+          if (!waitRejected) throw error;
+          waitAllowed = false;
+          submission = await submit(body, false, signal);
+        }
 
         while (submission && isPending(submission)) {
           if (!submission.token) break;

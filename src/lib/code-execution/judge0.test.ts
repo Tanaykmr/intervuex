@@ -124,6 +124,35 @@ describe("judge0 adapter", () => {
     expect(fetch.mock.calls[1][1]?.method).toBe("GET");
   });
 
+  it("falls back to polling when the instance rejects wait=true", async () => {
+    const fetch = fetchMock(
+      jsonResponse({ error: "wait not allowed" }, 400),
+      jsonResponse({ token: "abc" }, 201),
+      jsonResponse({ token: "abc", ...accepted("async") }),
+      jsonResponse({ token: "def" }, 201),
+      jsonResponse({ token: "def", ...accepted("again") })
+    );
+    const provider = createJudge0Provider({ url: "http://j", fetch, pollIntervalMs: 1 });
+
+    expect((await provider.execute({ language: "python", code: "x" })).stdout).toBe("async");
+    expect(fetch.mock.calls[0][0]).toContain("wait=true");
+    expect(fetch.mock.calls[1][0]).toContain("wait=false");
+    expect(fetch.mock.calls[1][1]?.body).toBe(fetch.mock.calls[0][1]?.body);
+
+    expect((await provider.execute({ language: "python", code: "y" })).stdout).toBe("again");
+    expect(fetch.mock.calls[3][0]).toContain("wait=false");
+    expect(fetch).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not retry other 400 responses", async () => {
+    const fetch = fetchMock(jsonResponse({ language_id: ["language with id 999 doesn't exist"] }, 400));
+    await expect(createJudge0Provider({ url: "http://j", fetch }).execute({ language: "go", code: "x" })).rejects.toMatchObject({
+      kind: "unavailable",
+      status: 400,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("times out while polling", async () => {
     const fetch = fetchMock(...Array.from({ length: 50 }, () => jsonResponse({ token: "abc", status: { id: 1, description: "In Queue" } })));
     await expect(

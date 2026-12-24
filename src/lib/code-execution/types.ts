@@ -32,7 +32,8 @@ export type CodeExecutionErrorKind = "timeout" | "unavailable" | "bad_response";
 export class CodeExecutionError extends Error {
   constructor(
     readonly kind: CodeExecutionErrorKind,
-    message: string
+    message: string,
+    readonly status?: number
   ) {
     super(message);
     this.name = "CodeExecutionError";

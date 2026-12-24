@@ -24,11 +24,9 @@ export async function requestJson(
   }
 
   if (!res.ok) {
-    const detail =
-      body && typeof body === "object" && "message" in body && typeof body.message === "string"
-        ? body.message
-        : `HTTP ${res.status}`;
-    throw new CodeExecutionError("unavailable", `Provider returned ${res.status}: ${detail}`);
+    const fields = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const detail = [fields.message, fields.error].find((value) => typeof value === "string") ?? `HTTP ${res.status}`;
+    throw new CodeExecutionError("unavailable", `Provider returned ${res.status}: ${detail}`, res.status);
   }
   return body;
 }
