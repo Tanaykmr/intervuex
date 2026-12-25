@@ -328,9 +328,34 @@ describe("comments", () => {
     ).rejects.toThrow("Rating");
   });
 
-  it("interviewers can read comments, candidates cannot", async () => {
+  it("only a listed interviewer can read comments", async () => {
     await as(t, LISTED).mutation(api.comments.addComment, { interviewId, content: "Strong", rating: 5 });
-    expect(await as(t, OTHER_INTERVIEWER).query(api.comments.getComments, { interviewId })).toHaveLength(1);
+    expect(await as(t, LISTED).query(api.comments.getComments, { interviewId })).toMatchObject([
+      { content: "Strong", rating: 5, interviewerId: LISTED },
+    ]);
+    for (const subject of [OTHER_INTERVIEWER, CANDIDATE, OTHER_CANDIDATE]) {
+      expect(await as(t, subject).query(api.comments.getComments, { interviewId })).toEqual([]);
+    }
+    expect(await t.query(api.comments.getComments, { interviewId })).toEqual([]);
+  });
+
+  it("the candidate cannot read comments after switching to interviewer", async () => {
+    await as(t, LISTED).mutation(api.comments.addComment, { interviewId, content: "Strong", rating: 5 });
+    await as(t, CANDIDATE).mutation(api.users.updateUserRole, { clerkId: CANDIDATE, role: "interviewer" });
     expect(await as(t, CANDIDATE).query(api.comments.getComments, { interviewId })).toEqual([]);
+  });
+
+  it("the candidate cannot read comments even when listed as an interviewer", async () => {
+    await as(t, LISTED).mutation(api.comments.addComment, { interviewId, content: "Strong", rating: 5 });
+    await t.run((ctx) => ctx.db.patch(interviewId, { interviewerIds: [LISTED, CANDIDATE] }));
+    await as(t, CANDIDATE).mutation(api.users.updateUserRole, { clerkId: CANDIDATE, role: "interviewer" });
+    expect(await as(t, CANDIDATE).query(api.comments.getComments, { interviewId })).toEqual([]);
+    expect(await as(t, LISTED).query(api.comments.getComments, { interviewId })).toHaveLength(1);
+  });
+
+  it("a listed interviewer who switched to candidate cannot read comments", async () => {
+    await as(t, LISTED).mutation(api.comments.addComment, { interviewId, content: "Strong", rating: 5 });
+    await as(t, LISTED).mutation(api.users.updateUserRole, { clerkId: LISTED, role: "candidate" });
+    expect(await as(t, LISTED).query(api.comments.getComments, { interviewId })).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Doc, Id } from "../../convex/_generated/dataModel";
@@ -18,6 +19,7 @@ import toast from "react-hot-toast";
 type Interview = Doc<"interviews">;
 
 export default function InterviewerInterviews() {
+  const { user } = useUser();
   const users = useQuery(api.users.getUsers);
   const interviews = useQuery(api.interviews.getAllInterviews);
   const updateStatus = useMutation(api.interviews.updateInterviewStatus);
@@ -146,7 +148,9 @@ export default function InterviewerInterviews() {
                           </Button>
                         </div>
                       )}
-                      <CommentDialog interviewId={interview._id} />
+                      {user &&
+                        interview.interviewerIds.includes(user.id) &&
+                        interview.candidateId !== user.id && <CommentDialog interviewId={interview._id} />}
                     </CardFooter>
                   </Card>
                 );
