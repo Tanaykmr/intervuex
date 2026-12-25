@@ -35,14 +35,11 @@ export function isListedInterviewer(
   interview: Doc<"interviews">,
   caller: { clerkId: string; user: Doc<"users"> | null }
 ) {
-  return isInterviewer(caller.user) && interview.interviewerIds.includes(caller.clerkId);
-}
-
-export function canReadComments(
-  interview: Doc<"interviews">,
-  caller: { clerkId: string; user: Doc<"users"> | null }
-) {
-  return interview.candidateId !== caller.clerkId && isListedInterviewer(interview, caller);
+  return (
+    isInterviewer(caller.user) &&
+    interview.candidateId !== caller.clerkId &&
+    interview.interviewerIds.includes(caller.clerkId)
+  );
 }
 
 export function canViewInterview(

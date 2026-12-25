@@ -217,6 +217,15 @@ describe("creating interviews", () => {
     );
   });
 
+  it("rejects a candidate who is also in the interviewer list", async () => {
+    await expect(
+      as(t, LISTED).mutation(api.interviews.createInterview, { ...args, interviewerIds: [LISTED, CANDIDATE] })
+    ).rejects.toThrow("candidate cannot also be an interviewer");
+    await expect(
+      as(t, LISTED).mutation(api.interviews.createInterview, { ...args, candidateId: LISTED })
+    ).rejects.toThrow("candidate cannot also be an interviewer");
+  });
+
   it("rejects an end time before the start time", async () => {
     await expect(
       as(t, LISTED).mutation(api.interviews.createInterview, { ...args, endTime: args.startTime })
@@ -252,6 +261,18 @@ describe("changing interview status", () => {
     await expect(
       as(t, LISTED).mutation(api.interviews.updateInterviewStatus, { id: interviewId, status: "completed" })
     ).rejects.toThrow("Forbidden");
+  });
+
+  it("is forbidden for the candidate after switching to interviewer, even when listed", async () => {
+    await as(t, CANDIDATE).mutation(api.users.updateUserRole, { clerkId: CANDIDATE, role: "interviewer" });
+    await expect(
+      as(t, CANDIDATE).mutation(api.interviews.updateInterviewStatus, { id: interviewId, status: "completed" })
+    ).rejects.toThrow("Forbidden");
+    await t.run((ctx) => ctx.db.patch(interviewId, { interviewerIds: [LISTED, CANDIDATE] }));
+    await expect(
+      as(t, CANDIDATE).mutation(api.interviews.updateInterviewStatus, { id: interviewId, status: "completed" })
+    ).rejects.toThrow("Forbidden");
+    expect(await statusOf()).toBe("upcoming");
   });
 
   it("follows upcoming -> completed -> succeeded and records the end time", async () => {
@@ -320,6 +341,18 @@ describe("comments", () => {
     await as(t, LISTED).mutation(api.comments.addComment, { interviewId, content: "Strong", rating: 5 });
     const comments = await as(t, LISTED).query(api.comments.getComments, { interviewId });
     expect(comments).toMatchObject([{ content: "Strong", rating: 5, interviewerId: LISTED }]);
+  });
+
+  it("the candidate cannot comment after switching to interviewer, even when listed", async () => {
+    await as(t, CANDIDATE).mutation(api.users.updateUserRole, { clerkId: CANDIDATE, role: "interviewer" });
+    await expect(
+      as(t, CANDIDATE).mutation(api.comments.addComment, { interviewId, content: "x", rating: 5 })
+    ).rejects.toThrow("Forbidden");
+    await t.run((ctx) => ctx.db.patch(interviewId, { interviewerIds: [LISTED, CANDIDATE] }));
+    await expect(
+      as(t, CANDIDATE).mutation(api.comments.addComment, { interviewId, content: "x", rating: 5 })
+    ).rejects.toThrow("Forbidden");
+    expect(await t.run((ctx) => ctx.db.query("comments").collect())).toEqual([]);
   });
 
   it.each([0, 6, 2.5])("rejects rating %s", async (rating) => {

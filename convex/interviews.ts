@@ -57,6 +57,9 @@ export const createInterview = mutation({
     if (!args.interviewerIds.includes(caller.clerkId)) {
       throw new Error("The scheduling interviewer must be one of the interviewers");
     }
+    if (args.interviewerIds.includes(args.candidateId)) {
+      throw new Error("The candidate cannot also be an interviewer");
+    }
     if (args.endTime !== undefined && args.endTime <= args.startTime) {
       throw new Error("End time must be after start time");
     }

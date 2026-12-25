@@ -1,6 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { canReadComments, getCaller, isListedInterviewer, requireCaller } from "./lib/auth";
+import { getCaller, isListedInterviewer, requireCaller } from "./lib/auth";
 
 // add a new comment
 export const addComment = mutation({
@@ -36,7 +36,7 @@ export const getComments = query({
     if (!caller) return [];
 
     const interview = await ctx.db.get(args.interviewId);
-    if (!interview || !canReadComments(interview, caller)) return [];
+    if (!interview || !isListedInterviewer(interview, caller)) return [];
 
     return await ctx.db
       .query("comments")
