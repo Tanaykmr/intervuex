@@ -1,0 +1,77 @@
+# Self-hosted Judge0 CE for the interview editor's "Run code" button.
+# Based on the docker-compose.yml from the Judge0 CE v1.13.1 release
+# (https://github.com/judge0/judge0/releases/tag/v1.13.1), with images pinned,
+# secrets read from docker/judge0/.env and the API bound to localhost.
+#
+# Start and stop it from the repo root with `npm run judge0:up` and
+# `npm run judge0:down`. The host must run cgroup v1; see "Self-hosted Judge0" in
+# the README.
+
+name: intervuex-judge0
+
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 100M
+
+x-judge0: &judge0
+  image: judge0/judge0:1.13.1
+  volumes:
+    - ./judge0.conf:/judge0.conf:ro
+  environment:
+    REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/judge0/.env}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/judge0/.env}
+    AUTHN_TOKEN: ${JUDGE0_API_KEY:?set JUDGE0_API_KEY in docker/judge0/.env}
+  privileged: true
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  <<: *default-logging
+  restart: unless-stopped
+
+services:
+  server:
+    <<: *judge0
+    ports:
+      - "${JUDGE0_BIND_ADDRESS:-127.0.0.1}:${JUDGE0_PORT:-2358}:2358"
+
+  workers:
+    <<: *judge0
+    command: ["./scripts/workers"]
+
+  db:
+    image: postgres:16.2
+    env_file: judge0.conf
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker/judge0/.env}
+    volumes:
+      - data:/var/lib/postgresql/data/
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    <<: *default-logging
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2.4
+    command: [
+      "bash", "-c",
+      'docker-entrypoint.sh --appendonly no --requirepass "$$REDIS_PASSWORD"'
+    ]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in docker/judge0/.env}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    <<: *default-logging
+    restart: unless-stopped
+
+volumes:
+  data:

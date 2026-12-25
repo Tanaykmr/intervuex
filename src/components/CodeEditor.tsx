@@ -32,7 +32,7 @@ function CodeEditor() {
     python: `# Write your solution here\n\ndef solution(input):\n    # TODO: implement\n    return input\n\nprint(solution("hello"))\n`,
     java: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(solution("hello"));\n    }\n\n    static String solution(String input) {\n        // TODO: implement\n        return input;\n    }\n}\n`,
     cpp: `#include <bits/stdc++.h>\nusing namespace std;\n\nstring solution(const string &input){\n    // TODO: implement\n    return input;\n}\n\nint main(){\n    cout << solution("hello") << endl;\n    return 0;\n}\n`,
-    go: `package main\n\nimport (\n    "fmt"\n)\n\nfunc solution(input any) any {\n    // TODO: implement\n    return input\n}\n\nfunc main(){\n    fmt.Println(solution("hello"))\n}\n`,
+    go: `package main\n\nimport (\n    "fmt"\n)\n\nfunc solution(input interface{}) interface{} {\n    // TODO: implement\n    return input\n}\n\nfunc main(){\n    fmt.Println(solution("hello"))\n}\n`,
   };
 
   const [code, setCode] = useState<string>(LANGUAGE_TEMPLATES[language]);

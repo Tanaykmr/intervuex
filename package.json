@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p convex"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "judge0:up": "node docker/judge0/judge0.mjs up",
+    "judge0:down": "node docker/judge0/judge0.mjs down",
+    "judge0:smoke": "node docker/judge0/judge0.mjs smoke"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.9.10",
